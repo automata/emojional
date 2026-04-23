@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emojional - Emoji Live Coding Music</title>
+    <script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .palette {
+            width: 200px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .palette h3 {
+            color: white;
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .emoji-group {
+            margin-bottom: 25px;
+        }
+
+        .emoji-group h4 {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            margin: 0 0 10px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .emoji-item {
+            display: inline-block;
+            font-size: 24px;
+            margin: 5px;
+            cursor: grab;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .emoji-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+
+        .emoji-item:active {
+            cursor: grabbing;
+        }
+
+        .workspace {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .control-btn.active {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .tempo-control {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 15px 20px;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tempo-slider {
+            width: 100px;
+        }
+
+        .placed-emoji {
+            position: absolute;
+            font-size: 32px;
+            cursor: move;
+            user-select: none;
+            z-index: 10;
+            filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.3));
+            transition: transform 0.1s ease;
+        }
+
+        .placed-emoji:hover {
+            transform: scale(1.1);
+        }
+
+        .placed-emoji.playing {
+            animation: pulse 0.5s ease-in-out;
+        }
+
+        .connection-line {
+            position: absolute;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.6);
+            transform-origin: left center;
+            z-index: 1;
+            animation: connectionGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+        }
+
+        @keyframes connectionGlow {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        .sequence-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.1;
+            pointer-events: none;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="palette">
+            <h3>🎵 Emojional</h3>
+            
+            <div class="emoji-group">
+                <h4>Sounds</h4>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="kick">🥁</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="snare">🎯</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="hihat">⭐</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="bass">🌊</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="lead">⚡</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="pad">☁️</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="pluck">💎</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="bell">🔔</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="noise">🌪️</div>
+                <div class="emoji-item" draggable="true" data-type="sound" data-sound="sub">🌋</div>
+            </div>
+            
+            <div class="emoji-group">
+                <h4>Filters</h4>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="reverb">🌟</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="delay">🔄</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="distortion">🔥</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="chorus">🌀</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="lowpass">📉</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="highpass">📈</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="bitcrusher">🤖</div>
+                <div class="emoji-item" draggable="true" data-type="filter" data-filter="phaser">👻</div>
+            </div>
+            
+            <div class="emoji-group">
+                <h4>Sequencing</h4>
+                <div class="emoji-item" draggable="true" data-type="sequencer" data-seq="trigger">🎯</div>
+                <div class="emoji-item" draggable="true" data-type="sequencer" data-seq="loop">🔁</div>
+                <div class="emoji-item" draggable="true" data-type="sequencer" data-seq="random">🎲</div>
+                <div class="emoji-item" draggable="true" data-type="sequencer" data-seq="gate">🚪</div>
+            </div>
+        </div>
+        
+        <div class="workspace">
+            <div class="sequence-grid"></div>
+            <canvas id="canvas"></canvas>
+            
+            <div class="controls">
+                <button class="control-btn" id="playBtn">▶️ Play</button>
+                <button class="control-btn" id="stopBtn">⏹️ Stop</button>
+                <button class="control-btn" id="clearBtn">🗑️ Clear</button>
+            </div>
+            
+            <div class="tempo-control">
+                <span>BPM:</span>
+                <input type="range" id="tempoSlider" class="tempo-slider" min="60" max="180" value="120">
+                <span id="tempoValue">120</span>
+            </div>
+        </div>
+    </div>
+    
+    <script src="main.js"></script>
+</body>
+</html>
