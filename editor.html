@@ -203,15 +203,6 @@
             margin-left: 4px;
         }
 
-        .drop-marker {
-            width: 4px;
-            height: 40px;
-            background: #ffd166;
-            border-radius: 999px;
-            box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.18), 0 0 12px rgba(255, 209, 102, 0.7);
-            margin-left: 4px;
-        }
-
         .empty-state {
             color: rgba(255, 255, 255, 0.55);
             font-size: 15px;
@@ -302,7 +293,6 @@
                 this.status = document.getElementById('status');
                 this.lines = [[]];
                 this.cursor = { line: 0, col: 0 };
-                this.previewCursor = null;
                 this.draggedEmoji = null;
                 this.draggedToken = null;
 
@@ -323,12 +313,9 @@
                 this.editorShell.addEventListener('dragenter', (e) => {
                     e.preventDefault();
                     this.editorShell.classList.add('drag-over');
-                    this.updatePreviewCursorFromPoint(e.clientX, e.clientY);
                 });
                 this.editorShell.addEventListener('dragleave', () => {
                     this.editorShell.classList.remove('drag-over');
-                    this.previewCursor = null;
-                    this.render();
                 });
                 this.editorShell.addEventListener('drop', (e) => this.handleDrop(e));
 
@@ -393,16 +380,11 @@
                 if (token) {
                     token.classList.remove('dragging');
                 }
-                this.previewCursor = null;
-                this.draggedToken = null;
-                this.draggedEmoji = null;
-                this.render();
             }
 
             handleDragOver(e) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = this.draggedToken ? 'move' : 'copy';
-                this.updatePreviewCursorFromPoint(e.clientX, e.clientY);
             }
 
             handleDrop(e) {
@@ -415,7 +397,6 @@
                 if (!emoji) return;
 
                 this.setCursorFromPoint(e.clientX, e.clientY);
-                this.previewCursor = null;
 
                 if (source === 'editor' && this.draggedToken) {
                     this.moveExistingEmoji(this.draggedToken, this.cursor.line, this.cursor.col);
@@ -497,18 +478,10 @@
             }
 
             setCursorFromPoint(clientX, clientY) {
-                this.cursor = this.getCursorFromPoint(clientX, clientY);
-            }
-
-            updatePreviewCursorFromPoint(clientX, clientY) {
-                this.previewCursor = this.getCursorFromPoint(clientX, clientY);
-                this.render();
-            }
-
-            getCursorFromPoint(clientX, clientY) {
                 const lineElements = Array.from(this.editor.querySelectorAll('.line'));
                 if (lineElements.length === 0) {
-                    return { line: 0, col: 0 };
+                    this.cursor = { line: 0, col: 0 };
+                    return;
                 }
 
                 let targetLineIndex = lineElements.length - 1;
@@ -533,7 +506,7 @@
                     }
                 }
 
-                return { line: targetLineIndex, col: targetCol };
+                this.cursor = { line: targetLineIndex, col: targetCol };
             }
 
             insertLineBreak() {
@@ -650,11 +623,8 @@
                     lineEl.className = 'line';
                     lineEl.dataset.lineIndex = lineIndex;
 
-                    const showPreviewAtStart = this.previewCursor && this.previewCursor.line === lineIndex && this.previewCursor.col === 0;
-                    const shouldShowCursorAtStart = !this.previewCursor && this.cursor.line === lineIndex && this.cursor.col === 0;
-                    if (showPreviewAtStart) {
-                        lineEl.appendChild(this.createDropMarker());
-                    } else if (shouldShowCursorAtStart) {
+                    const shouldShowCursorAtStart = this.cursor.line === lineIndex && this.cursor.col === 0;
+                    if (shouldShowCursorAtStart) {
                         lineEl.appendChild(this.createCursor());
                     }
 
@@ -669,12 +639,7 @@
                         token.addEventListener('dragend', (e) => this.handleTokenDragEnd(e));
                         lineEl.appendChild(token);
 
-                        const showPreviewAfterToken = this.previewCursor && this.previewCursor.line === lineIndex && this.previewCursor.col === colIndex + 1;
-                        const showCursorAfterToken = !this.previewCursor && this.cursor.line === lineIndex && this.cursor.col === colIndex + 1;
-
-                        if (showPreviewAfterToken) {
-                            lineEl.appendChild(this.createDropMarker());
-                        } else if (showCursorAfterToken) {
+                        if (this.cursor.line === lineIndex && this.cursor.col === colIndex + 1) {
                             lineEl.appendChild(this.createCursor());
                         }
                     });
@@ -696,12 +661,6 @@
                 const cursor = document.createElement('span');
                 cursor.className = 'cursor';
                 return cursor;
-            }
-
-            createDropMarker() {
-                const marker = document.createElement('span');
-                marker.className = 'drop-marker';
-                return marker;
             }
         }
 

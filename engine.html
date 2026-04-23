@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emojional - DSL Engine</title>
+    <script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .palette {
+            width: 250px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .palette h3, .palette h4, .title, .subtitle, .status, .legend, .help {
+            color: white;
+        }
+
+        .palette h3 {
+            margin: 0 0 12px 0;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .palette h4 {
+            margin: 0 0 10px 0;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.8);
+        }
+
+        .palette p, .help, .legend {
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .emoji-group { margin-bottom: 22px; }
+
+        .emoji-item {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            font-size: 24px;
+            margin: 4px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            cursor: grab;
+            transition: 0.15s ease;
+        }
+
+        .emoji-item:hover {
+            transform: scale(1.08);
+            background: rgba(255,255,255,0.2);
+        }
+
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            gap: 16px;
+            box-sizing: border-box;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .title { font-size: 20px; font-weight: bold; }
+        .subtitle { font-size: 13px; color: rgba(255,255,255,0.8); }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            transition: 0.2s ease;
+        }
+
+        .control-btn:hover { background: rgba(255,255,255,0.3); }
+        .control-btn.active { background: rgba(255,255,255,0.4); }
+
+        .tempo-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            background: rgba(255,255,255,0.16);
+            padding: 8px 12px;
+            border-radius: 999px;
+        }
+
+        .shell {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.3fr 0.8fr;
+            gap: 16px;
+            min-height: 0;
+        }
+
+        .panel {
+            background: rgba(0,0,0,0.18);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 18px;
+            backdrop-filter: blur(10px);
+            padding: 18px;
+            overflow: auto;
+            min-height: 0;
+        }
+
+        .editor-label {
+            color: rgba(255,255,255,0.72);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .editor {
+            min-height: 100%;
+            outline: none;
+            cursor: text;
+        }
+
+        .line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            min-height: 54px;
+            margin-bottom: 8px;
+            gap: 8px;
+            border-radius: 12px;
+            padding: 4px 8px;
+        }
+
+        .line.playing { background: rgba(255,255,255,0.08); }
+
+        .emoji-token {
+            width: 44px;
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            background: rgba(255,255,255,0.12);
+            border-radius: 10px;
+            cursor: grab;
+            transition: 0.15s ease;
+        }
+
+        .emoji-token:hover { transform: scale(1.05); background: rgba(255,255,255,0.18); }
+        .emoji-token.step-active { box-shadow: 0 0 0 2px rgba(255,255,255,0.5), 0 0 16px rgba(255,255,255,0.45); }
+        .emoji-token.dragging { opacity: 0.35; }
+
+        .cursor {
+            width: 3px;
+            height: 36px;
+            background: white;
+            border-radius: 999px;
+            animation: blink 1s steps(1) infinite;
+            margin-left: 4px;
+        }
+
+        .empty-state {
+            color: rgba(255,255,255,0.55);
+            font-size: 15px;
+            line-height: 1.6;
+            padding-top: 10px;
+        }
+
+        .status { font-size: 13px; color: rgba(255,255,255,0.82); }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            color: rgba(255,255,255,0.9);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        code {
+            color: #fff3bf;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            50.01%, 100% { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <aside class="palette">
+            <h3>🎛️ Engine Palette</h3>
+            <p>Compose with emoji-only DSL. Drag into the editor. Enter creates a new track line.</p>
+
+            <div class="emoji-group">
+                <h4>Sources</h4>
+                <div class="emoji-item" draggable="true">🥁</div>
+                <div class="emoji-item" draggable="true">🎯</div>
+                <div class="emoji-item" draggable="true">⭐</div>
+                <div class="emoji-item" draggable="true">🌊</div>
+                <div class="emoji-item" draggable="true">⚡</div>
+                <div class="emoji-item" draggable="true">☁️</div>
+                <div class="emoji-item" draggable="true">💎</div>
+                <div class="emoji-item" draggable="true">🔔</div>
+                <div class="emoji-item" draggable="true">🌪️</div>
+                <div class="emoji-item" draggable="true">🌋</div>
+            </div>
+
+            <div class="emoji-group">
+                <h4>Effects</h4>
+                <div class="emoji-item" draggable="true">🌟</div>
+                <div class="emoji-item" draggable="true">🔄</div>
+                <div class="emoji-item" draggable="true">🔥</div>
+                <div class="emoji-item" draggable="true">🌀</div>
+                <div class="emoji-item" draggable="true">📉</div>
+                <div class="emoji-item" draggable="true">📈</div>
+                <div class="emoji-item" draggable="true">🤖</div>
+                <div class="emoji-item" draggable="true">👻</div>
+            </div>
+
+            <div class="emoji-group">
+                <h4>Timing / Structure</h4>
+                <div class="emoji-item" draggable="true">⬛</div>
+                <div class="emoji-item" draggable="true">🔁</div>
+                <div class="emoji-item" draggable="true">🎲</div>
+                <div class="emoji-item" draggable="true">🚪</div>
+            </div>
+
+            <div class="emoji-group">
+                <h4>Pitch / Dynamics</h4>
+                <div class="emoji-item" draggable="true">🔺</div>
+                <div class="emoji-item" draggable="true">🔻</div>
+                <div class="emoji-item" draggable="true">🎹</div>
+                <div class="emoji-item" draggable="true">🫧</div>
+                <div class="emoji-item" draggable="true">💥</div>
+                <div class="emoji-item" draggable="true">📏</div>
+                <div class="emoji-item" draggable="true">✂️</div>
+            </div>
+
+            <div class="emoji-group">
+                <h4>Global</h4>
+                <div class="emoji-item" draggable="true">🏁</div>
+                <div class="emoji-item" draggable="true">🛑</div>
+                <div class="emoji-item" draggable="true">🐢</div>
+                <div class="emoji-item" draggable="true">🏃</div>
+                <div class="emoji-item" draggable="true">🌞</div>
+                <div class="emoji-item" draggable="true">🌚</div>
+                <div class="emoji-item" draggable="true">🏠</div>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <div class="topbar">
+                <div>
+                    <div class="title">Emoji DSL Engine</div>
+                    <div class="subtitle">Compose in lines, parse to tracks, and play with Tone.js</div>
+                </div>
+                <div class="controls">
+                    <button class="control-btn" id="playBtn">▶️ Play</button>
+                    <button class="control-btn" id="stopBtn">⏹️ Stop</button>
+                    <button class="control-btn" id="clearBtn">🗑️ Clear</button>
+                    <button class="control-btn" id="demoBtn">✨ Demo</button>
+                    <button class="control-btn" id="copyBtn">📋 Copy DSL</button>
+                    <div class="tempo-wrap">
+                        <span>BPM</span>
+                        <input type="range" id="tempoSlider" min="60" max="180" value="120">
+                        <span id="tempoValue">120</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="shell">
+                <section class="panel">
+                    <div class="editor-label">Emoji program</div>
+                    <div class="editor" id="editor" tabindex="0" aria-label="Emoji DSL editor"></div>
+                    <div class="status" id="status">0 emojis • 1 line</div>
+                </section>
+
+                <section class="panel">
+                    <div class="editor-label">Parsed program</div>
+                    <pre id="parsedOutput">No program yet.</pre>
+                    <div class="editor-label" style="margin-top:16px;">Quick notes</div>
+                    <div class="help">
+                        <div>• One line = one track</div>
+                        <div>• Sources: 🥁 🎯 ⭐ 🌊 ⚡ ☁️ 💎 🔔 🌪️ 🌋</div>
+                        <div>• Effects apply to the nearest source group</div>
+                        <div>• ⬛ = rest, 🔁 = loop, 🎲 = random chance, 🚪 = gate</div>
+                        <div>• 🔺/🔻 shift pitch, 💥 accent, 🫧 softer, 📏 longer, ✂️ shorter</div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        class EmojiDslEditor {
+            constructor(element, onChange) {
+                this.editor = element;
+                this.onChange = onChange;
+                this.lines = [[]];
+                this.cursor = { line: 0, col: 0 };
+                this.draggedEmoji = null;
+                this.draggedToken = null;
+                this.setup();
+                this.render();
+            }
+
+            setup() {
+                document.querySelectorAll('.emoji-item').forEach(item => {
+                    item.addEventListener('dragstart', (e) => this.handlePaletteDragStart(e));
+                    item.addEventListener('click', () => {
+                        this.focus();
+                        this.insertEmoji(item.textContent.trim());
+                    });
+                });
+
+                this.editor.addEventListener('keydown', (e) => this.handleKeyDown(e));
+                this.editor.addEventListener('mousedown', (e) => this.handlePointer(e));
+                this.editor.addEventListener('click', (e) => this.handlePointer(e));
+                this.editor.addEventListener('dragover', (e) => this.handleDragOver(e));
+                this.editor.addEventListener('drop', (e) => this.handleDrop(e));
+
+                document.addEventListener('dragover', (e) => e.preventDefault());
+                document.addEventListener('drop', (e) => {
+                    if (!this.editor.contains(e.target)) e.preventDefault();
+                });
+            }
+
+            focus() {
+                this.editor.focus();
+                this.render();
+            }
+
+            handlePaletteDragStart(e) {
+                const emoji = e.target.textContent.trim();
+                this.draggedEmoji = emoji;
+                this.draggedToken = null;
+                e.dataTransfer.setData('text/plain', emoji);
+                e.dataTransfer.setData('application/x-emoji-source', 'palette');
+                e.dataTransfer.effectAllowed = 'copy';
+            }
+
+            handleTokenDragStart(e) {
+                const token = e.target.closest('.emoji-token');
+                if (!token) return;
+                const emoji = token.textContent.trim();
+                this.draggedEmoji = emoji;
+                this.draggedToken = {
+                    emoji,
+                    sourceLine: parseInt(token.dataset.lineIndex, 10),
+                    sourceCol: parseInt(token.dataset.colIndex, 10)
+                };
+                token.classList.add('dragging');
+                e.dataTransfer.setData('text/plain', emoji);
+                e.dataTransfer.setData('application/x-emoji-source', 'editor');
+                e.dataTransfer.effectAllowed = 'move';
+            }
+
+            handleTokenDragEnd(e) {
+                const token = e.target.closest('.emoji-token');
+                if (token) token.classList.remove('dragging');
+                this.draggedEmoji = null;
+                this.draggedToken = null;
+            }
+
+            handlePointer(e) {
+                this.setCursorFromPoint(e.clientX, e.clientY);
+                this.focus();
+            }
+
+            handleDragOver(e) {
+                e.preventDefault();
+            }
+
+            handleDrop(e) {
+                e.preventDefault();
+                const emoji = e.dataTransfer.getData('text/plain') || this.draggedEmoji;
+                const source = e.dataTransfer.getData('application/x-emoji-source');
+                if (!emoji) return;
+                this.setCursorFromPoint(e.clientX, e.clientY);
+                if (source === 'editor' && this.draggedToken) {
+                    this.moveExistingEmoji(this.draggedToken, this.cursor.line, this.cursor.col);
+                } else {
+                    this.insertEmoji(emoji.trim());
+                }
+            }
+
+            handleKeyDown(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    this.insertLineBreak();
+                } else if (e.key === 'Backspace') {
+                    e.preventDefault();
+                    this.backspace();
+                } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    this.moveCursorLeft();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    this.moveCursorRight();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    this.moveCursorUp();
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.moveCursorDown();
+                }
+            }
+
+            setLines(lines) {
+                this.lines = lines.length ? lines.map(line => [...line]) : [[]];
+                this.cursor = { line: this.lines.length - 1, col: this.lines[this.lines.length - 1].length };
+                this.render();
+            }
+
+            clear() {
+                this.lines = [[]];
+                this.cursor = { line: 0, col: 0 };
+                this.render();
+                this.focus();
+            }
+
+            insertEmoji(emoji) {
+                this.lines[this.cursor.line].splice(this.cursor.col, 0, emoji);
+                this.cursor.col += 1;
+                this.render();
+            }
+
+            moveExistingEmoji(draggedToken, targetLine, targetCol) {
+                const { sourceLine, sourceCol, emoji } = draggedToken;
+                const row = this.lines[sourceLine];
+                if (!row || sourceCol >= row.length) return;
+                row.splice(sourceCol, 1);
+                if (sourceLine === targetLine && sourceCol < targetCol) targetCol -= 1;
+                targetCol = Math.max(0, Math.min(targetCol, this.lines[targetLine].length));
+                this.lines[targetLine].splice(targetCol, 0, emoji);
+                this.cursor = { line: targetLine, col: targetCol + 1 };
+                this.render();
+            }
+
+            insertLineBreak() {
+                const line = this.lines[this.cursor.line];
+                const remainder = line.splice(this.cursor.col);
+                this.lines.splice(this.cursor.line + 1, 0, remainder);
+                this.cursor = { line: this.cursor.line + 1, col: 0 };
+                this.render();
+            }
+
+            backspace() {
+                if (this.cursor.col > 0) {
+                    this.lines[this.cursor.line].splice(this.cursor.col - 1, 1);
+                    this.cursor.col -= 1;
+                } else if (this.cursor.line > 0) {
+                    const current = this.lines[this.cursor.line];
+                    const prev = this.lines[this.cursor.line - 1];
+                    const prevLen = prev.length;
+                    prev.push(...current);
+                    this.lines.splice(this.cursor.line, 1);
+                    this.cursor = { line: this.cursor.line - 1, col: prevLen };
+                }
+                if (this.lines.length === 0) this.lines = [[]];
+                this.render();
+            }
+
+            moveCursorLeft() {
+                if (this.cursor.col > 0) this.cursor.col -= 1;
+                else if (this.cursor.line > 0) {
+                    this.cursor.line -= 1;
+                    this.cursor.col = this.lines[this.cursor.line].length;
+                }
+                this.render();
+            }
+
+            moveCursorRight() {
+                if (this.cursor.col < this.lines[this.cursor.line].length) this.cursor.col += 1;
+                else if (this.cursor.line < this.lines.length - 1) {
+                    this.cursor.line += 1;
+                    this.cursor.col = 0;
+                }
+                this.render();
+            }
+
+            moveCursorUp() {
+                if (this.cursor.line > 0) {
+                    this.cursor.line -= 1;
+                    this.cursor.col = Math.min(this.cursor.col, this.lines[this.cursor.line].length);
+                }
+                this.render();
+            }
+
+            moveCursorDown() {
+                if (this.cursor.line < this.lines.length - 1) {
+                    this.cursor.line += 1;
+                    this.cursor.col = Math.min(this.cursor.col, this.lines[this.cursor.line].length);
+                }
+                this.render();
+            }
+
+            setCursorFromPoint(clientX, clientY) {
+                const lineEls = Array.from(this.editor.querySelectorAll('.line'));
+                if (!lineEls.length) {
+                    this.cursor = { line: 0, col: 0 };
+                    return;
+                }
+                let lineIndex = lineEls.length - 1;
+                for (let i = 0; i < lineEls.length; i++) {
+                    const rect = lineEls[i].getBoundingClientRect();
+                    if (clientY < rect.bottom) {
+                        lineIndex = i;
+                        break;
+                    }
+                }
+                const tokenEls = Array.from(lineEls[lineIndex].querySelectorAll('.emoji-token'));
+                let col = tokenEls.length;
+                for (let i = 0; i < tokenEls.length; i++) {
+                    const rect = tokenEls[i].getBoundingClientRect();
+                    if (clientX < rect.left + rect.width / 2) {
+                        col = i;
+                        break;
+                    }
+                }
+                this.cursor = { line: lineIndex, col };
+            }
+
+            getProgramLines() {
+                return this.lines.map(line => [...line]);
+            }
+
+            getProgramText() {
+                return this.lines.map(line => line.join(' ')).join('\n');
+            }
+
+            setPlayingState(activeLine, activeStep) {
+                const lineEls = Array.from(this.editor.querySelectorAll('.line'));
+                lineEls.forEach((lineEl, lineIndex) => {
+                    lineEl.classList.toggle('playing', lineIndex === activeLine);
+                    lineEl.querySelectorAll('.emoji-token').forEach(token => {
+                        const col = parseInt(token.dataset.colIndex, 10);
+                        token.classList.toggle('step-active', lineIndex === activeLine && col === activeStep);
+                    });
+                });
+            }
+
+            render() {
+                this.editor.innerHTML = '';
+                const hasContent = this.lines.some(line => line.length > 0);
+                if (!hasContent) {
+                    const hint = document.createElement('div');
+                    hint.className = 'empty-state';
+                    hint.textContent = 'Drag emojis here to write a program. Example: 🥁 ⬛ 🎯 ⬛ 🔁';
+                    this.editor.appendChild(hint);
+                }
+
+                this.lines.forEach((line, lineIndex) => {
+                    const lineEl = document.createElement('div');
+                    lineEl.className = 'line';
+                    if (this.cursor.line === lineIndex && this.cursor.col === 0) lineEl.appendChild(this.createCursor());
+
+                    line.forEach((emoji, colIndex) => {
+                        const token = document.createElement('span');
+                        token.className = 'emoji-token';
+                        token.textContent = emoji;
+                        token.dataset.lineIndex = lineIndex;
+                        token.dataset.colIndex = colIndex;
+                        token.draggable = true;
+                        token.addEventListener('dragstart', (e) => this.handleTokenDragStart(e));
+                        token.addEventListener('dragend', (e) => this.handleTokenDragEnd(e));
+                        lineEl.appendChild(token);
+                        if (this.cursor.line === lineIndex && this.cursor.col === colIndex + 1) lineEl.appendChild(this.createCursor());
+                    });
+
+                    this.editor.appendChild(lineEl);
+                });
+
+                if (this.onChange) this.onChange(this.getProgramLines(), this.getProgramText());
+            }
+
+            createCursor() {
+                const el = document.createElement('span');
+                el.className = 'cursor';
+                return el;
+            }
+        }
+
+        class EmojionalEngine {
+            constructor() {
+                this.statusEl = document.getElementById('status');
+                this.parsedOutput = document.getElementById('parsedOutput');
+                this.playBtn = document.getElementById('playBtn');
+                this.stopBtn = document.getElementById('stopBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.copyBtn = document.getElementById('copyBtn');
+                this.demoBtn = document.getElementById('demoBtn');
+                this.tempoSlider = document.getElementById('tempoSlider');
+                this.tempoValue = document.getElementById('tempoValue');
+                this.tempo = 120;
+                this.program = { globals: this.defaultGlobals(), tracks: [] };
+                this.currentTransportIds = [];
+                this.currentStep = 0;
+                this.sounds = new Map();
+                this.noteIndex = 0;
+                this.pitchState = 0;
+                this.editor = new EmojiDslEditor(document.getElementById('editor'), this.handleEditorChange.bind(this));
+                this.init();
+            }
+
+            async init() {
+                this.setupSounds();
+                this.attachEvents();
+                this.loadDemo();
+            }
+
+            defaultGlobals() {
+                return { mode: 'minor', root: 'C', tempoFactor: 1 };
+            }
+
+            setupSounds() {
+                this.sounds.set('🥁', () => new Tone.MembraneSynth({ pitchDecay: 0.02, octaves: 6 }).toDestination());
+                this.sounds.set('🎯', () => new Tone.NoiseSynth({ envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.05 } }).toDestination());
+                this.sounds.set('⭐', () => new Tone.MetalSynth({ frequency: 220, envelope: { attack: 0.001, decay: 0.08, release: 0.02 }, harmonicity: 5.1, modulationIndex: 16, resonance: 3000, octaves: 1.5 }).toDestination());
+                this.sounds.set('🌊', () => new Tone.MonoSynth({ oscillator: { type: 'sawtooth' }, filter: { Q: 2, type: 'lowpass', rolloff: -24 }, envelope: { attack: 0.02, decay: 0.15, sustain: 0.4, release: 0.8 } }).toDestination());
+                this.sounds.set('⚡', () => new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.25, release: 0.3 } }).toDestination());
+                this.sounds.set('☁️', () => new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sine' }, envelope: { attack: 0.4, decay: 0.2, sustain: 0.8, release: 1.8 } }).toDestination());
+                this.sounds.set('💎', () => new Tone.PluckSynth().toDestination());
+                this.sounds.set('🔔', () => new Tone.MetalSynth({ harmonicity: 8, resonance: 600, modulationIndex: 20 }).toDestination());
+                this.sounds.set('🌪️', () => new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.01, decay: 0.4, sustain: 0.1, release: 0.2 } }).toDestination());
+                this.sounds.set('🌋', () => new Tone.FMSynth({ harmonicity: 0.5, modulationIndex: 5, envelope: { attack: 0.02, decay: 0.2, sustain: 0.5, release: 1 } }).toDestination());
+            }
+
+            attachEvents() {
+                this.playBtn.addEventListener('click', () => this.play());
+                this.stopBtn.addEventListener('click', () => this.stop());
+                this.clearBtn.addEventListener('click', () => this.editor.clear());
+                this.copyBtn.addEventListener('click', async () => navigator.clipboard.writeText(this.editor.getProgramText()));
+                this.demoBtn.addEventListener('click', () => this.loadDemo());
+                this.tempoSlider.addEventListener('input', (e) => {
+                    this.tempo = parseInt(e.target.value, 10);
+                    this.tempoValue.textContent = this.tempo;
+                    Tone.Transport.bpm.value = this.tempo;
+                });
+            }
+
+            loadDemo() {
+                this.editor.setLines([
+                    ['🏁', '🌚'],
+                    ['🥁', '⬛', '🎯', '⬛', '⭐', '⭐', '⭐', '⭐', '🔁'],
+                    ['🌊', '📉', '🔻', '🔁'],
+                    ['⚡', '🔺', '🌟', '🔄', '🎲', '🔁'],
+                    ['☁️', '📏', '🌟', '👻', '🚪']
+                ]);
+            }
+
+            handleEditorChange(lines, text) {
+                const count = lines.reduce((sum, line) => sum + line.length, 0);
+                if (this.statusEl) {
+                    this.statusEl.textContent = `${count} emojis • ${lines.length} line${lines.length === 1 ? '' : 's'}`;
+                }
+                this.program = this.parseProgram(lines);
+                if (this.parsedOutput) {
+                    this.parsedOutput.textContent = JSON.stringify(this.program, null, 2);
+                }
+            }
+
+            parseProgram(lines) {
+                const globals = this.defaultGlobals();
+                const tracks = [];
+
+                const sourceSet = new Set(['🥁','🎯','⭐','🌊','⚡','☁️','💎','🔔','🌪️','🌋']);
+                const effectSet = new Set(['🌟','🔄','🔥','🌀','📉','📈','🤖','👻']);
+                const pitchSet = new Set(['🔺','🔻','🎹']);
+                const dynamicSet = new Set(['🫧','💥','📏','✂️']);
+                const timingSet = new Set(['⬛','🔁','🎲','🚪']);
+                const globalSet = new Set(['🏁','🛑','🐢','🏃','🌞','🌚','🏠']);
+
+                lines.forEach((line, lineIndex) => {
+                    const tokens = line.filter(Boolean);
+                    if (!tokens.length) return;
+
+                    const isGlobalLine = tokens.every(t => globalSet.has(t));
+                    if (isGlobalLine) {
+                        tokens.forEach(token => {
+                            if (token === '🌞') globals.mode = 'major';
+                            if (token === '🌚') globals.mode = 'minor';
+                            if (token === '🐢') globals.tempoFactor *= 0.85;
+                            if (token === '🏃') globals.tempoFactor *= 1.15;
+                            if (token === '🏠') globals.root = 'C';
+                        });
+                        return;
+                    }
+
+                    const sources = [];
+                    const effects = [];
+                    const pitchMods = [];
+                    const dynamicMods = [];
+                    const flags = { loop: false, random: false, gate: false };
+                    const steps = [];
+
+                    let seenSource = false;
+                    tokens.forEach((token, index) => {
+                        if (sourceSet.has(token)) {
+                            sources.push(token);
+                            steps.push({ token, index, type: 'source' });
+                            seenSource = true;
+                        } else if (token === '⬛') {
+                            steps.push({ token, index, type: 'rest' });
+                        } else if (effectSet.has(token) && seenSource) {
+                            effects.push(token);
+                        } else if (pitchSet.has(token)) {
+                            pitchMods.push(token);
+                        } else if (dynamicSet.has(token)) {
+                            dynamicMods.push(token);
+                        } else if (timingSet.has(token)) {
+                            if (token === '🔁') flags.loop = true;
+                            if (token === '🎲') flags.random = true;
+                            if (token === '🚪') flags.gate = true;
+                        }
+                    });
+
+                    tracks.push({
+                        lineIndex,
+                        raw: tokens,
+                        sources,
+                        effects,
+                        pitchMods,
+                        dynamicMods,
+                        flags,
+                        steps,
+                        length: Math.max(4, steps.length || tokens.length || 1)
+                    });
+                });
+
+                return { globals, tracks };
+            }
+
+            buildTrackChain(track) {
+                const nodes = track.sources.map(source => ({ source, instrument: this.sounds.get(source)?.() })).filter(Boolean);
+                nodes.forEach(node => {
+                    let current = node.instrument;
+                    current.disconnect();
+                    track.effects.forEach(effectEmoji => {
+                        const effect = this.createEffect(effectEmoji);
+                        if (effect) {
+                            current.connect(effect);
+                            current = effect;
+                        }
+                    });
+                    current.toDestination();
+                });
+                return nodes;
+            }
+
+            createEffect(emoji) {
+                switch (emoji) {
+                    case '🌟': return new Tone.Reverb({ decay: 3.5, wet: 0.35 });
+                    case '🔄': return new Tone.PingPongDelay('8n', 0.25);
+                    case '🔥': return new Tone.Distortion(0.55);
+                    case '🌀': return new Tone.Chorus(4, 2.5, 0.35).start();
+                    case '📉': return new Tone.Filter(800, 'lowpass');
+                    case '📈': return new Tone.Filter(1200, 'highpass');
+                    case '🤖': return new Tone.BitCrusher(4);
+                    case '👻': return new Tone.Phaser({ frequency: 0.5, octaves: 3, baseFrequency: 350 });
+                    default: return null;
+                }
+            }
+
+            noteForTrack(track) {
+                const mode = this.program.globals.mode === 'major'
+                    ? ['C4','D4','E4','G4','A4']
+                    : ['C4','D#4','F4','G4','A#4'];
+                const bassMode = this.program.globals.mode === 'major'
+                    ? ['C2','E2','G2','A2']
+                    : ['C2','D#2','F2','G2'];
+                const isBass = track.sources.includes('🌊') || track.sources.includes('🌋');
+                const pool = isBass ? bassMode : mode;
+                let offset = 0;
+                track.pitchMods.forEach(token => {
+                    if (token === '🔺') offset += 1;
+                    if (token === '🔻') offset -= 1;
+                });
+                const idx = ((this.noteIndex + offset) % pool.length + pool.length) % pool.length;
+                this.noteIndex++;
+                return pool[idx];
+            }
+
+            velocityForTrack(track) {
+                let velocity = 0.8;
+                track.dynamicMods.forEach(token => {
+                    if (token === '🫧') velocity -= 0.25;
+                    if (token === '💥') velocity += 0.2;
+                });
+                return Math.max(0.1, Math.min(1, velocity));
+            }
+
+            durationForTrack(track) {
+                let duration = track.flags.gate ? '16n' : '8n';
+                track.dynamicMods.forEach(token => {
+                    if (token === '📏') duration = '2n';
+                    if (token === '✂️') duration = '16n';
+                });
+                return duration;
+            }
+
+            triggerSource(sourceEmoji, instrument, track, time) {
+                const note = this.noteForTrack(track);
+                const velocity = this.velocityForTrack(track);
+                const duration = this.durationForTrack(track);
+
+                switch (sourceEmoji) {
+                    case '🥁': instrument.triggerAttackRelease('C1', '8n', time, velocity); break;
+                    case '🎯':
+                    case '⭐':
+                    case '🌪️': instrument.triggerAttackRelease('16n', time, velocity); break;
+                    case '🌊': instrument.triggerAttackRelease(note.replace('4', '2').replace('5', '2'), duration, time, velocity); break;
+                    case '⚡': instrument.triggerAttackRelease(note, duration, time, velocity); break;
+                    case '☁️': instrument.triggerAttackRelease([note, note.replace('4', '5'), note.replace('4', '3')], '1n', time, velocity); break;
+                    case '💎': instrument.triggerAttackRelease(note, '16n', time, velocity); break;
+                    case '🔔': instrument.triggerAttackRelease(note.replace('4', '5'), '4n', time, velocity); break;
+                    case '🌋': instrument.triggerAttackRelease('C1', '2n', time, velocity); break;
+                }
+            }
+
+            async play() {
+                await Tone.start();
+                this.stop();
+                this.noteIndex = 0;
+                Tone.Transport.cancel();
+                Tone.Transport.bpm.value = this.tempo * this.program.globals.tempoFactor;
+                this.tempoValue.textContent = Math.round(this.tempo * this.program.globals.tempoFactor);
+
+                this.program.tracks.forEach(track => {
+                    const chain = this.buildTrackChain(track);
+                    const cycle = track.length;
+                    const id = Tone.Transport.scheduleRepeat((time) => {
+                        const step = this.currentStep % cycle;
+                        const stepItem = track.steps[step];
+                        this.editor.setPlayingState(track.lineIndex, stepItem ? stepItem.index : -1);
+                        if (!stepItem || stepItem.type === 'rest') return;
+                        if (track.flags.random && Math.random() < 0.35) return;
+                        chain.forEach(node => this.triggerSource(node.source, node.instrument, track, time));
+                    }, '16n');
+                    this.currentTransportIds.push(id);
+                });
+
+                this.currentTransportIds.push(Tone.Transport.scheduleRepeat(() => {
+                    this.currentStep += 1;
+                }, '16n'));
+
+                Tone.Transport.start();
+                this.playBtn.classList.add('active');
+            }
+
+            stop() {
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+                this.currentTransportIds = [];
+                this.currentStep = 0;
+                this.playBtn.classList.remove('active');
+                this.editor.setPlayingState(-1, -1);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            new EmojionalEngine();
+        });
+    </script>
+</body>
+</html>
