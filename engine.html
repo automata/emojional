@@ -6,11 +6,34 @@
     <title>Emojional - DSL Engine</title>
     <script src="https://unpkg.com/tone@latest/build/Tone.js"></script>
     <style>
+        :root {
+            --bg: #0a0a0a;
+            --panel: #101010;
+            --panel-soft: #151515;
+            --panel-deep: #0c0c0c;
+            --border: #262626;
+            --border-strong: #4a4a4a;
+            --grid: #1a1a1a;
+            --text: #f3f3f3;
+            --muted: #a1a1a1;
+            --soft: #737373;
+            --accent: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             margin: 0;
             padding: 0;
-            font-family: Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Inter, Arial, sans-serif;
+            background:
+                linear-gradient(var(--grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+                var(--bg);
+            background-size: 24px 24px, 24px 24px, auto;
+            color: var(--text);
             min-height: 100vh;
             overflow: hidden;
             user-select: none;
@@ -22,135 +45,224 @@
         }
 
         .palette {
-            width: 250px;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border-right: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 20px;
-            box-sizing: border-box;
+            width: 220px;
+            background: rgba(13, 13, 13, 0.96);
+            border-right: 1px solid var(--border);
+            padding: 16px 14px;
             overflow-y: auto;
+            box-shadow: inset -1px 0 0 var(--panel-deep);
         }
 
-        .palette h3, .palette h4, .title, .subtitle, .status, .legend, .help {
-            color: white;
+        .palette h3, .palette h4, .title, .status, .help {
+            color: var(--text);
         }
 
         .palette h3 {
-            margin: 0 0 12px 0;
-            font-size: 16px;
+            margin: 0 0 14px 0;
+            font-size: 12px;
+            font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.18em;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
         }
 
         .palette h4 {
-            margin: 0 0 10px 0;
-            font-size: 12px;
+            margin: 0 0 8px 0;
+            font-size: 10px;
+            font-weight: 600;
             text-transform: uppercase;
-            color: rgba(255,255,255,0.8);
+            color: var(--muted);
+            letter-spacing: 0.12em;
         }
 
-        .palette p, .help, .legend {
-            color: rgba(255, 255, 255, 0.78);
+        .palette p, .help, .legend, .subtitle {
+            color: var(--muted);
             font-size: 12px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
-        .emoji-group { margin-bottom: 22px; }
+        .emoji-group {
+            margin-bottom: 14px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #181818;
+        }
+
+        .emoji-group:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
 
         .emoji-item {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 42px;
-            height: 42px;
-            font-size: 24px;
-            margin: 4px;
-            border-radius: 10px;
-            background: rgba(255,255,255,0.1);
+            width: 36px;
+            height: 36px;
+            font-size: 21px;
+            margin: 2px;
+            border-radius: 0;
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
             cursor: grab;
-            transition: 0.15s ease;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
         }
 
         .emoji-item:hover {
-            transform: scale(1.08);
-            background: rgba(255,255,255,0.2);
+            transform: translateY(-1px);
+            background: #1a1a1a;
+            border-color: var(--border-strong);
         }
 
         .workspace {
             flex: 1;
             display: flex;
             flex-direction: column;
-            padding: 20px;
-            gap: 16px;
-            box-sizing: border-box;
+            padding: 14px;
+            gap: 10px;
         }
 
         .topbar {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
+            justify-content: flex-end;
+            padding: 0 0 8px 0;
+            border-bottom: 1px solid var(--border);
         }
-
-        .title { font-size: 20px; font-weight: bold; }
-        .subtitle { font-size: 13px; color: rgba(255,255,255,0.8); }
 
         .controls {
             display: flex;
-            gap: 10px;
+            gap: 6px;
             flex-wrap: wrap;
             align-items: center;
+            justify-content: flex-end;
         }
 
         .control-btn {
-            background: rgba(255,255,255,0.2);
-            border: none;
-            color: white;
-            padding: 10px 16px;
-            border-radius: 999px;
+            background: transparent;
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            padding: 8px 11px;
+            border-radius: 0;
             cursor: pointer;
-            font-size: 14px;
-            backdrop-filter: blur(10px);
-            transition: 0.2s ease;
+            font-size: 11px;
+            line-height: 1;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            min-height: 30px;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
 
-        .control-btn:hover { background: rgba(255,255,255,0.3); }
-        .control-btn.active { background: rgba(255,255,255,0.4); }
+        .control-btn:hover {
+            background: #ffffff;
+            color: #000000;
+            border-color: #ffffff;
+        }
+
+        .control-btn.active {
+            background: #ffffff;
+            color: #000000;
+            border-color: #ffffff;
+        }
 
         .tempo-wrap {
             display: flex;
             align-items: center;
-            gap: 8px;
-            color: white;
-            background: rgba(255,255,255,0.16);
-            padding: 8px 12px;
-            border-radius: 999px;
+            gap: 6px;
+            color: var(--text);
+            background: transparent;
+            border: 1px solid var(--border-strong);
+            padding: 5px 8px;
+            border-radius: 0;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            min-height: 30px;
+        }
+
+        .tempo-wrap span:first-child {
+            color: var(--muted);
+        }
+
+        #tempoValue {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 34px;
+            min-height: 20px;
+            padding: 0 6px;
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            background: var(--panel-deep);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .tempo-wrap input {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 92px;
+            height: 18px;
+            background: transparent;
+            outline: none;
+        }
+
+        .tempo-wrap input::-webkit-slider-runnable-track {
+            height: 1px;
+            background: var(--border-strong);
+        }
+
+        .tempo-wrap input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 10px;
+            height: 10px;
+            margin-top: -4px;
+            background: #ffffff;
+            border: 1px solid #ffffff;
+            border-radius: 0;
+            cursor: pointer;
+        }
+
+        .tempo-wrap input::-moz-range-track {
+            height: 1px;
+            background: var(--border-strong);
+            border: none;
+        }
+
+        .tempo-wrap input::-moz-range-thumb {
+            width: 10px;
+            height: 10px;
+            background: #ffffff;
+            border: 1px solid #ffffff;
+            border-radius: 0;
+            cursor: pointer;
         }
 
         .shell {
             flex: 1;
             display: grid;
             grid-template-columns: 1.3fr 0.8fr;
-            gap: 16px;
+            gap: 10px;
             min-height: 0;
         }
 
         .panel {
-            background: rgba(0,0,0,0.18);
-            border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 18px;
-            backdrop-filter: blur(10px);
-            padding: 18px;
+            background: rgba(16, 16, 16, 0.94);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            padding: 12px;
             overflow: auto;
             min-height: 0;
+            box-shadow: inset 0 0 0 1px #0b0b0b;
         }
 
         .editor-label {
-            color: rgba(255,255,255,0.72);
-            font-size: 12px;
+            color: var(--soft);
+            font-size: 10px;
             text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 12px;
+            letter-spacing: 0.18em;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #1a1a1a;
         }
 
         .editor {
@@ -163,60 +275,99 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            min-height: 54px;
-            margin-bottom: 8px;
-            gap: 8px;
-            border-radius: 12px;
-            padding: 4px 8px;
+            min-height: 46px;
+            margin-bottom: 6px;
+            gap: 6px;
+            border-radius: 0;
+            padding: 4px 6px;
+            border: 1px solid transparent;
         }
 
-        .line.playing { background: rgba(255,255,255,0.08); }
+        .line.playing {
+            background: #161616;
+            border-color: var(--border);
+        }
 
         .emoji-token {
-            width: 44px;
-            height: 44px;
+            width: 38px;
+            height: 38px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 30px;
-            background: rgba(255,255,255,0.12);
-            border-radius: 10px;
+            font-size: 26px;
+            background: #141414;
+            border: 1px solid var(--border);
+            border-radius: 0;
             cursor: grab;
-            transition: 0.15s ease;
+            transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
         }
 
-        .emoji-token:hover { transform: scale(1.05); background: rgba(255,255,255,0.18); }
-        .emoji-token.step-active { box-shadow: 0 0 0 2px rgba(255,255,255,0.5), 0 0 16px rgba(255,255,255,0.45); }
+        .emoji-token:hover {
+            transform: translateY(-1px);
+            background: #1d1d1d;
+            border-color: var(--border-strong);
+        }
+
+        .emoji-token.step-active {
+            border-color: #ffffff;
+            box-shadow: inset 0 0 0 1px #ffffff, 0 0 0 1px #000000;
+            background: #1a1a1a;
+        }
+
         .emoji-token.dragging { opacity: 0.35; }
 
         .cursor {
-            width: 3px;
-            height: 36px;
+            width: 2px;
+            height: 30px;
             background: white;
-            border-radius: 999px;
+            border-radius: 0;
             animation: blink 1s steps(1) infinite;
-            margin-left: 4px;
+            margin-left: 2px;
         }
 
         .empty-state {
-            color: rgba(255,255,255,0.55);
-            font-size: 15px;
-            line-height: 1.6;
+            color: var(--soft);
+            font-size: 14px;
+            line-height: 1.7;
             padding-top: 10px;
         }
 
-        .status { font-size: 13px; color: rgba(255,255,255,0.82); }
+        .status {
+            font-size: 11px;
+            color: var(--muted);
+            padding-top: 8px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0f0f0f;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2a2a2a;
+            border: 1px solid #0f0f0f;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3a3a3a;
+        }
 
         pre {
             margin: 0;
             white-space: pre-wrap;
-            color: rgba(255,255,255,0.9);
+            color: #d6d6d6;
             font-size: 12px;
-            line-height: 1.5;
+            line-height: 1.6;
         }
 
         code {
-            color: #fff3bf;
+            color: #ffffff;
         }
 
         @keyframes blink {
@@ -228,8 +379,7 @@
 <body>
     <div class="container">
         <aside class="palette">
-            <h3>🎛️ Engine Palette</h3>
-            <p>Compose with emoji-only DSL. Drag into the editor. Enter creates a new track line.</p>
+            <h3>emojional</h3>
 
             <div class="emoji-group">
                 <h4>Sources</h4>
@@ -290,16 +440,12 @@
 
         <main class="workspace">
             <div class="topbar">
-                <div>
-                    <div class="title">Emoji DSL Engine</div>
-                    <div class="subtitle">Compose in lines, parse to tracks, and play with Tone.js</div>
-                </div>
                 <div class="controls">
-                    <button class="control-btn" id="playBtn">▶️ Play</button>
-                    <button class="control-btn" id="stopBtn">⏹️ Stop</button>
-                    <button class="control-btn" id="clearBtn">🗑️ Clear</button>
-                    <button class="control-btn" id="demoBtn">✨ Demo</button>
-                    <button class="control-btn" id="copyBtn">📋 Copy DSL</button>
+                    <button class="control-btn" id="playBtn">Play</button>
+                    <button class="control-btn" id="stopBtn">Stop</button>
+                    <button class="control-btn" id="clearBtn">Clear</button>
+                    <button class="control-btn" id="demoBtn">Demo</button>
+                    <button class="control-btn" id="copyBtn">Copy DSL</button>
                     <div class="tempo-wrap">
                         <span>BPM</span>
                         <input type="range" id="tempoSlider" min="60" max="180" value="120">
@@ -318,14 +464,6 @@
                 <section class="panel">
                     <div class="editor-label">Parsed program</div>
                     <pre id="parsedOutput">No program yet.</pre>
-                    <div class="editor-label" style="margin-top:16px;">Quick notes</div>
-                    <div class="help">
-                        <div>• One line = one track</div>
-                        <div>• Sources: 🥁 🎯 ⭐ 🌊 ⚡ ☁️ 💎 🔔 🌪️ 🌋</div>
-                        <div>• Effects apply to the nearest source group</div>
-                        <div>• ⬛ = rest, 🔁 = loop, 🎲 = random chance, 🚪 = gate</div>
-                        <div>• 🔺/🔻 shift pitch, 💥 accent, 🫧 softer, 📏 longer, ✂️ shorter</div>
-                    </div>
                 </section>
             </div>
         </main>
